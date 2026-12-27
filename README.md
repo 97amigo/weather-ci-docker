@@ -1,14 +1,41 @@
 # Прогноз погоды по координатам
 
-[![Сборка и тесты](https://github.com/97amigo/weather-ci/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/97amigo/weather-ci/actions/workflows/ci-cd.yml)
+[![Сборка и тесты](https://github.com/97amigo/weather-ci-docker/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/97amigo/weather-ci-docker/actions/workflows/ci-cd.yml)
 
 Это небольшая консольная программа на Java 25. Она запрашивает прогноз у Яндекс Погоды
 и показывает, сколько градусов сейчас и какая средняя температура ожидается днём
 за ближайшие несколько суток.
 
-## Как запустить
+## Как запустить в Docker
 
-Проще всего скачать готовую сборку. Во вкладке [Actions](https://github.com/97amigo/weather-ci/actions/workflows/ci-cd.yml)
+Для быстрой проверки хватит Docker. Скачайте образ из
+[GitHub Container Registry](https://github.com/97amigo/weather-ci-docker/pkgs/container/weather-ci-docker)
+и запустите программу с примером прогноза.
+
+```bash
+docker pull ghcr.io/97amigo/weather-ci-docker:latest
+docker run --rm ghcr.io/97amigo/weather-ci-docker:latest --demo
+```
+
+В режиме `--demo` программа берёт данные из примера и считает среднее тем же
+способом, что и для ответа Яндекса. Ключ не нужен. Результат такой
+
+```text
+Пример прогноза без запроса к Яндексу:
+Текущая температура: -1.5 °C
+Средняя дневная температура за 3 сут.: 0.67 °C
+```
+
+Для прогноза по своим координатам запустите контейнер с открытым вводом
+и введите ключ, широту, долготу и число суток по подсказкам.
+
+```bash
+docker run --rm -it ghcr.io/97amigo/weather-ci-docker:latest
+```
+
+## Как запустить JAR
+
+Проще всего скачать готовую сборку. Во вкладке [Actions](https://github.com/97amigo/weather-ci-docker/actions/workflows/ci-cd.yml)
 откройте последний успешный запуск и внизу страницы, в разделе **Artifacts**,
 выберите **weather**. Распакуйте архив и в папке с файлом выполните
 `java -jar weather.jar`. Понадобится Java 25.
@@ -57,3 +84,35 @@ Maven складывает скачанные библиотеки в локал
 задачи `build`. Если на шаге установки Java есть строка
 `Cache restored successfully`, значит, GitHub нашёл и восстановил кэш.
 Сам JAR каждый раз собирается заново.
+
+## Сборка и публикация образа
+
+Чтобы собрать образ у себя, выполните в корне проекта
+
+```bash
+docker build -t weather:local .
+docker run --rm weather:local --demo
+```
+
+В [Dockerfile](Dockerfile) Maven на JDK 25 собирает проект и запускает тесты.
+Из этой стадии в образ с JRE 25 копируется только `weather.jar`. Программа
+запускается от пользователя с UID 10001. При сборке для двух архитектур
+Maven работает на платформе сборщика, один и тот же JAR подходит для обеих.
+
+После успешной задачи `build` при push в `main` или ручном запуске на `main`
+выполняется `publish`. Для pull request публикация отключена. GitHub выдаёт
+задаче временный `GITHUB_TOKEN` с правом `packages: write` для входа в GHCR.
+Buildx собирает версии для Linux на AMD64 и ARM64 и отправляет их в реестр
+за один шаг с двумя тегами. `latest` указывает на последнюю публикацию,
+а `sha-<полный SHA коммита>` позволяет скачать конкретную сборку.
+В конце задача скачивает образ по тегу коммита, запускает `--demo` и
+проверяет обе строки с температурой.
+
+Чтобы повторить проверку для опубликованного коммита, откройте его в Git
+и выполните
+
+```bash
+image="ghcr.io/97amigo/weather-ci-docker:sha-$(git rev-parse HEAD)"
+docker pull "$image"
+docker run --rm "$image" --demo
+```
