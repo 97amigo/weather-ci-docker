@@ -20,7 +20,24 @@ import java.util.Scanner;
 public class Main {
     private static final Gson GSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
 
+    static final String DEMO_FORECAST = """
+            {
+              "fact": {"temp": -1.5},
+              "forecasts": [
+                {"parts": {"day": {"temp_avg": -3}}},
+                {"parts": {"day": {"temp_avg": 0}}},
+                {"parts": {"day": {"temp_avg": 5}}}
+              ]
+            }
+            """;
+
     public static void main(String[] args) {
+        if (args.length == 1 && args[0].equals("--demo")) {
+            System.out.println("Пример прогноза без запроса к Яндексу:");
+            printForecast(DEMO_FORECAST, 3);
+            return;
+        }
+
         try (Scanner input = new Scanner(System.in, StandardCharsets.UTF_8);
              HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
             String key = readKey(input);
@@ -52,14 +69,7 @@ public class Main {
                     return;
                 }
 
-                JsonObject weather = GSON.fromJson(json, JsonObject.class);
-                if (weather == null) {
-                    throw new IllegalArgumentException("Получен пустой ответ сервиса.");
-                }
-                double current = temperature(weather, "fact", "temp");
-                System.out.println("Текущая температура: " + current + " °C");
-                double average = averageTemperature(weather, limit);
-                System.out.printf(Locale.ROOT, "Средняя дневная температура за %d сут.: %.2f °C%n", limit, average);
+                printForecast(json, limit);
                 return;
             }
         } catch (NoSuchElementException e) {
@@ -74,6 +84,17 @@ public class Main {
         } catch (IllegalArgumentException e) {
             System.err.println("Ошибка данных: " + e.getMessage());
         }
+    }
+
+    private static void printForecast(String json, int limit) {
+        JsonObject weather = GSON.fromJson(json, JsonObject.class);
+        if (weather == null) {
+            throw new IllegalArgumentException("Получен пустой ответ сервиса.");
+        }
+        double current = temperature(weather, "fact", "temp");
+        System.out.println("Текущая температура: " + current + " °C");
+        double average = averageTemperature(weather, limit);
+        System.out.printf(Locale.ROOT, "Средняя дневная температура за %d сут.: %.2f °C%n", limit, average);
     }
 
     static String readKey(Scanner input) {

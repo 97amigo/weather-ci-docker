@@ -8,16 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class MainTest {
-    private final JsonObject weather = JsonParser.parseString("""
-            {
-              "fact": {"temp": -1.5},
-              "forecasts": [
-                {"parts": {"day": {"temp_avg": -3}}},
-                {"parts": {"day": {"temp_avg": 0}}},
-                {"parts": {"day": {"temp_avg": 5}}}
-              ]
-            }
-            """).getAsJsonObject();
+    private final JsonObject weather = JsonParser.parseString(Main.DEMO_FORECAST).getAsJsonObject();
 
     @Test
     void readsCurrentTemperature() {
