@@ -1,4 +1,4 @@
-name: Сборка и тесты Weather
+name: Сборка, тесты и публикация Weather
 
 on:
   push:
@@ -33,3 +33,45 @@ jobs:
           path: target/weather.jar
           if-no-files-found: error
           retention-days: 90
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - name: Получение исходного кода
+        uses: actions/checkout@v6
+
+      - name: Настройка Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Вход в GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Сборка и публикация образа
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+
+      - name: Проверка образа из GHCR
+        shell: bash
+        run: |
+          image="$IMAGE:sha-$GITHUB_SHA"
+          docker pull "$image"
+          docker run --rm "$image" --demo | tee forecast.txt
+          grep -Fxq 'Текущая температура: -1.5 °C' forecast.txt
+          grep -Fxq 'Средняя дневная температура за 3 сут.: 0.67 °C' forecast.txt
